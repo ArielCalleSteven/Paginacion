@@ -174,10 +174,7 @@ public class ProductServiceImpl implements ProductService {
         return productPage.map(this::toResponseDto);
     }
 
-
-
     private Pageable createPageable(int page, int size, String[] sort) {
-        // Validar parámetros
         if (page < 0) {
             throw new RuntimeException("La página debe ser mayor o igual a 0");
         }
@@ -193,6 +190,17 @@ public class ProductServiceImpl implements ProductService {
     private Sort createSort(String[] sort) {
         if (sort == null || sort.length == 0) {
             return Sort.by("id");
+        }
+
+        if (sort.length == 2 && (sort[1].equalsIgnoreCase("asc") || sort[1].equalsIgnoreCase("desc"))) {
+            String property = sort[0];
+            String direction = sort[1];
+            
+            if (!isValidSortProperty(property)) {
+                throw new RuntimeException("Propiedad de ordenamiento no válida: " + property);
+            }
+            
+            return "desc".equalsIgnoreCase(direction) ? Sort.by(property).descending() : Sort.by(property).ascending();
         }
 
         List<Sort.Order> orders = new ArrayList<>();
