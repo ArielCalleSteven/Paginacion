@@ -122,3 +122,110 @@ El sistema cuenta con un **DataInitializer** que carga usuarios por defecto:
 
 ---
 ---
+
+
+# Práctica 12: Protección de Endpoints con Roles (@PreAuthorize) 🛡️
+
+## 👨‍💻 Información del Estudiante
+* **Nombre:** [Ariel Calle]
+* **Materia:** Programación y Plataformas Web
+* **Fecha:** 26 de Enero, 2026
+
+---
+
+## 📝 Descripción
+En esta práctica se implementó la **Autorización basada en Roles** para proteger endpoints sensibles. Se configuró Spring Security para habilitar la seguridad a nivel de métodos y se diferenciaron los accesos entre Administradores y Usuarios.
+
+### ✅ Características Implementadas
+1.  **Seguridad por Métodos:** Activación de `@EnableMethodSecurity`.
+2.  **Protección Granular:** Uso de `@PreAuthorize("hasRole('ADMIN')")` en el endpoint de listado completo.
+3.  **Diferenciación de Rutas:**
+    * `GET /api/products` 🔒: Solo para **ADMIN** (Lista completa sin paginar).
+    * `GET /api/products/paginated` 🔓: Para **Cualquier Usuario Autenticado** (Lista paginada).
+4.  **Manejo de Excepciones de Seguridad:** Implementación de `GlobalExceptionHandler` para capturar `AuthorizationDeniedException` y devolver un **403 Forbidden** limpio en JSON (en lugar de un error 500).
+
+---
+
+## 🚀 Guía de Pruebas (Credenciales)
+
+| Rol | Email | Password | Permisos |
+| :--- | :--- | :--- | :--- |
+| **ADMIN** 👑 | `admin@correo.com` | `admin123` | Acceso Total (`/api/products`) |
+| **USER** 👤 | `nuevo@test.com` | `123456` | Acceso Limitado (`/api/products/paginated`) |
+
+---
+
+## 📸 Evidencias de Funcionamiento
+
+### 1. Seguridad Activa: Acceso Denegado (403 Forbidden)
+> Se verifica que un **Usuario Normal** (ROLE_USER) **NO puede acceder** al endpoint administrativo `/api/products`. El sistema devuelve un error 403 controlado.
+
+![Acceso Denegado 403](capturas/denegado.jpeg)
+
+### 2. Acceso Administrativo Permitido
+> Se verifica que el **ADMIN** (ROLE_ADMIN) **SÍ tiene acceso** al listado completo en `/api/products`.
+
+![Acceso Admin OK](capturas/admin.jpeg)
+
+### 3. Acceso a Endpoint Público (Paginado)
+> Se verifica que el **Usuario Normal** puede acceder correctamente al endpoint `/api/products/paginated` diseñado para uso general.
+
+![Acceso Publico OK](capturas/public.jpeg) 
+
+---
+---
+
+
+
+# Práctica 13: Validación de Ownership (Propiedad de Recursos) 🔒
+
+## 👨‍💻 Información del Estudiante
+* **Nombre:** Ariel Calle
+* **Materia:** Programación y Plataformas Web
+* **Fecha:** 26 de Enero, 2026
+
+---
+
+## 📝 Descripción
+En esta práctica se implementó la seguridad a nivel de **Propiedad (Ownership)**. Ahora el sistema valida no solo que el usuario esté autenticado o tenga un rol, sino que sea el **verdadero dueño** del recurso antes de permitirle modificarlo o eliminarlo.
+
+### ✅ Reglas de Negocio Implementadas
+1.  **Protección de Datos:** Un usuario (ROLE_USER) solo puede editar/eliminar los productos que él mismo creó.
+2.  **Bloqueo de Terceros:** Si un usuario intenta modificar un producto ajeno, el sistema lo detecta y lanza una excepción de seguridad.
+3.  **Superusuario (Admin):** Los usuarios con rol **ADMIN** o **MODERATOR** tienen permiso global para gestionar cualquier recurso, independientemente de quién sea el dueño.
+4.  **Manejo de Errores:** Se retorna un código de estado **403 Forbidden** con un mensaje claro (`"No puedes modificar productos ajenos"`) cuando falla la validación.
+
+---
+
+## 🚀 Guía de Pruebas (Escenario "El Envidioso")
+
+Para validar la seguridad, se plantearon 3 actores:
+
+| Actor | Rol | Acción | Resultado Esperado |
+| :--- | :--- | :--- | :--- |
+| **Juan Dueño** | USER | Crea un producto | ✅ 201 Created |
+| **Pedro Envidioso** | USER | Intenta borrar el producto de Juan | 🛑 **403 Forbidden** |
+| **El Jefe** | ADMIN | Borra el producto de Juan | ✅ 200 OK / 204 No Content |
+
+---
+
+## 📸 Evidencias de Funcionamiento
+
+### 1. Creación del Recurso (Dueño Original)
+> El usuario "Juan Dueño" crea un producto legítimamente. El sistema le asigna la propiedad.
+
+![Creacion Producto](capturas/creacion.jpeg)
+
+### 2. Prueba de Seguridad: Intento de Acceso Ilegal
+> El usuario "Pedro Envidioso" intenta eliminar el producto ID 1001 que pertenece a Juan.
+> **Resultado:** El sistema bloquea la acción y devuelve **403 Forbidden**.
+
+![Acceso Denegado 403](capturas/fallido.jpeg)
+
+### 3. Acceso Administrativo (Override)
+> El usuario Administrador interviene y elimina el producto. Al tener privilegios elevados, el sistema omite la validación de propiedad.
+
+![Admin Delete OK](capturas/eliminado.jpeg)
+
+---
+---

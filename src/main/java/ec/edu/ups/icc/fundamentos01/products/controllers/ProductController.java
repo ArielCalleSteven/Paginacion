@@ -2,11 +2,18 @@ package ec.edu.ups.icc.fundamentos01.products.controllers;
 
 import ec.edu.ups.icc.fundamentos01.products.dtos.*;
 import ec.edu.ups.icc.fundamentos01.products.services.ProductService;
+// 👇 IMPORT NUEVO: Para obtener el usuario del token
+import ec.edu.ups.icc.fundamentos01.security.services.UserDetailsImpl;
+
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Slice;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+// 👇 IMPORT NUEVO: La anotación para inyectar el usuario
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
@@ -19,7 +26,13 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<Page<ProductResponseDto>> findAll(
+    @PreAuthorize("hasRole('ADMIN')") 
+    public ResponseEntity<List<ProductResponseDto>> findAll() {
+        return ResponseEntity.ok(productService.findAll());
+    }
+
+    @GetMapping("/paginated")
+    public ResponseEntity<Page<ProductResponseDto>> findAllPaginado(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "id") String[] sort) { 
@@ -59,8 +72,6 @@ public class ProductController {
         return ResponseEntity.ok(productService.findByUserIdWithFilters(userId, name, minPrice, maxPrice, categoryId, page, size, sort));
     }
 
-
-
     @GetMapping("/{id}")
     public Object getById(@PathVariable int id) {
         return productService.findOne(id);
@@ -71,9 +82,15 @@ public class ProductController {
         return productService.create(product);
     }
 
+    // ============== CAMBIO 1: UPDATE CON VALIDACIÓN DE DUEÑO ==============
     @PutMapping("/{id}")
-    public Object update(@PathVariable int id, @Valid @RequestBody UpdateProductDto product) {
-        return productService.update(id, product);
+    public ResponseEntity<Object> update(
+            @PathVariable int id, 
+            @Valid @RequestBody UpdateProductDto product,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) { // 👈 Inyectamos usuario del token
+        
+        // Pasamos currentUser al servicio para que valide si es el dueño
+        return ResponseEntity.ok(productService.update(id, product, currentUser));
     }
 
     @PatchMapping("/{id}")
@@ -81,9 +98,15 @@ public class ProductController {
         return productService.partialUpdate(id, product);
     }
 
+    // ============== CAMBIO 2: DELETE CON VALIDACIÓN DE DUEÑO ==============
     @DeleteMapping("/{id}")
-    public Object delete(@PathVariable int id) {
-        return productService.delete(id);
+    public ResponseEntity<Void> delete(
+            @PathVariable int id,
+            @AuthenticationPrincipal UserDetailsImpl currentUser) { // 👈 Inyectamos usuario del token
+        
+        // Pasamos currentUser al servicio para validar
+        productService.delete(id, currentUser);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/validate-name")

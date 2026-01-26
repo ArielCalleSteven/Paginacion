@@ -11,6 +11,10 @@ import ec.edu.ups.icc.fundamentos01.categories.repositories.CategoryRepository;
 import ec.edu.ups.icc.fundamentos01.users.entities.UserEntity;
 import ec.edu.ups.icc.fundamentos01.categories.entities.CategoryEntity;
 import ec.edu.ups.icc.fundamentos01.products.mappers.ProductMapper;
+import ec.edu.ups.icc.fundamentos01.security.services.UserDetailsImpl;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.GrantedAuthority;
+// ---------------------------------------------------------
 import org.springframework.data.domain.*; 
 import org.springframework.stereotype.Service;
 
@@ -32,7 +36,6 @@ public class ProductServiceImpl implements ProductService {
         this.userRepo = userRepo;
         this.categoryRepo = categoryRepo;
     }
-
 
     @Override
     public ProductResponseDto create(CreateProductDto dto) {
@@ -73,10 +76,13 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado con ID: " + id));
     }
 
+
     @Override
-    public ProductResponseDto update(int id, UpdateProductDto dto) {
+    public Object update(int id, UpdateProductDto dto, UserDetailsImpl currentUser) {
         ProductEntity entity = productRepo.findById((long) id)
                 .orElseThrow(() -> new RuntimeException("Producto no encontrado con ID: " + id));
+
+        validateOwnership(entity, currentUser);
 
         entity.setName(dto.name);
         entity.setPrice(dto.price);
@@ -109,12 +115,15 @@ public class ProductServiceImpl implements ProductService {
         return ProductMapper.toResponse(saved);
     }
 
+
     @Override
-    public Object delete(int id) {
-        if (!productRepo.existsById((long) id)) {
-            throw new RuntimeException("No se puede eliminar. Producto no encontrado con ID: " + id);
-        }
-        productRepo.deleteById((long) id);
+    public Object delete(int id, UserDetailsImpl currentUser) {
+        ProductEntity entity = productRepo.findById((long) id)
+                .orElseThrow(() -> new RuntimeException("No se puede eliminar. Producto no encontrado con ID: " + id));
+
+        validateOwnership(entity, currentUser);
+        
+        productRepo.delete(entity);
         return new Object() { public String message = "Deleted successfully"; };
     }
 
@@ -122,7 +131,6 @@ public class ProductServiceImpl implements ProductService {
     public boolean validateName(Integer id, String name) {
         return true; 
     }
-
 
     @Override
     public Page<ProductResponseDto> findAll(int page, int size, String[] sort) {
@@ -173,6 +181,33 @@ public class ProductServiceImpl implements ProductService {
         
         return productPage.map(this::toResponseDto);
     }
+
+    // ============== MÉTODOS PRIVADOS DE VALIDACIÓN (NUEVOS) ==============
+
+    private void validateOwnership(ProductEntity product, UserDetailsImpl currentUser) {
+        // ADMIN y MODERATOR pueden modificar cualquier producto
+        if (hasAnyRole(currentUser, "ROLE_ADMIN", "ROLE_MODERATOR")) {
+            return;  // Pasa la validación automáticamente
+        }
+
+        // USER solo puede modificar sus propios productos
+        // Aseguramos que el producto tenga dueño antes de comparar
+        if (product.getOwner() == null || !product.getOwner().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("No puedes modificar productos ajenos");
+        }
+    }
+
+    private boolean hasAnyRole(UserDetailsImpl user, String... roles) {
+        for (String role : roles) {
+            for (GrantedAuthority authority : user.getAuthorities()) {
+                if (authority.getAuthority().equals(role)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
 
     private Pageable createPageable(int page, int size, String[] sort) {
         if (page < 0) {
@@ -244,9 +279,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     private ProductResponseDto toResponseDto(ProductEntity product) {
-
         ProductResponseDto dto = new ProductResponseDto();
-        
         dto.id = product.getId();
         dto.name = product.getName();
         dto.price = product.getPrice();
